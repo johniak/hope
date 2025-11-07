@@ -5,6 +5,28 @@ volumes:
 
 services:
 
+  frontend:
+    image: unicef/hct-mis-frontend
+    stdin_open: true
+    env_file:
+      - .env
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: dev
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   backend:
     image: unicef/hct-mis-backend
     entrypoint: entrypoint.sh
@@ -14,17 +36,17 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
     build:
-      context: ..
-      dockerfile: ./docker/Dockerfile
+      context: .
+      dockerfile: ./backend/Dockerfile
       target: dev
     ports:
       - "8080:8000"
     volumes:
-      - ../src:/app/src
-      - ../tests:/app/tests
+      - ./backend/src:/app/src
+      - ./tests:/app/tests
       - backend-data:/data
-      - ../pyproject.toml:/app/pyproject.toml
-      - ../uv.lock:/packages/uv.lock
+      - ./backend/pyproject.toml:/app/pyproject.toml
+      - ./backend/uv.lock:/packages/uv.lock
       - ipython_data_local:/root/.ipython
     command: "dev"
     depends_on:
@@ -56,7 +78,7 @@ services:
     env_file:
       - .env
     volumes:
-      - ../src:/app/src
+      - ./backend/src:/app/src
       - backend-data:/data
     command: "celery-worker"
     depends_on:
@@ -81,7 +103,7 @@ services:
     env_file:
       - .env
     volumes:
-      - ../src:/app/src/
+      - ./backend/src:/app/src
       - backend-data:/data
     command: "celery-beat"
     depends_on:
@@ -106,7 +128,7 @@ services:
       - .env
     command: "celery-flower"
     volumes:
-      - ../src:/app/src
+      - ./backend/src:/app/src
       - backend-data:/data
     ports:
       - "5555:5555"

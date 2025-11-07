@@ -40,7 +40,7 @@ FROM base as uv
 RUN pip install --upgrade pip &&\
     pip install uv &&\
     pip install setuptools==71.1.0
-COPY README.md LICENSE pyproject.toml uv.lock MANIFEST.in ./
+COPY README.md LICENSE backend/pyproject.toml backend/uv.lock backend/MANIFEST.in ./
 
 
 
@@ -61,35 +61,24 @@ RUN apt-get update \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR $APP_PATH
-COPY ./src/ ./src/
+COPY ./backend/src/ ./src/
 RUN --mount=type=cache,target=/root/.uv-cache \
     uv sync --cache-dir=/root/.uv-cache \
         --python=/usr/local/bin/python \
         --python-preference=system \
         --no-editable --frozen --group dev --no-install-package hope
 COPY ./tests ./tests
-COPY ./src/data $APP_PATH/data
-COPY ./manage.py ./manage.py
-COPY pyproject.toml uv.lock ruff.toml mypy.ini tox.ini MANIFEST.in ./
-COPY ./docker/entrypoint.sh /bin/
+COPY ./backend/src/data $APP_PATH/data
+COPY ./backend/manage.py ./manage.py
+COPY backend/pyproject.toml backend/uv.lock backend/ruff.toml backend/mypy.ini backend/tox.ini backend/MANIFEST.in ./
+COPY ./backend/entrypoint.sh /bin/
 ENTRYPOINT ["entrypoint.sh"]
 
-
-# Frontend builder
-FROM node:22-bookworm-slim AS frontend-builder
-
-WORKDIR /fe-build
-COPY ./src/frontend/package.json ./src/frontend/yarn.lock ./
-# Network timeout is needed by the cross-platform build
-RUN yarn install --frozen-lockfile --network-timeout 600000
-COPY ./src/frontend ./
-RUN NODE_ENV="production" NODE_OPTIONS="--max-old-space-size=4096" yarn build
 
 # Dist builder image
 FROM uv as dist-builder
 WORKDIR $APP_PATH
-COPY ./src/ ./src/
-COPY --chown=hope:hope --from=frontend-builder /fe-build/build $APP_PATH/src/hope/apps/web/static/web
+COPY ./backend/src/ ./src/
 RUN uv sync --python=/usr/local/bin/python \
         --python-preference=system \
         --no-editable --frozen
@@ -99,10 +88,10 @@ RUN uv sync --python=/usr/local/bin/python \
 FROM base AS dist
 ENV PATH="$APP_PATH/.venv/bin:$PATH"
 
-COPY ./src/gunicorn_config.py /conf/gunicorn_config.py
+COPY ./backend/src/gunicorn_config.py /conf/gunicorn_config.py
 COPY --chown=hope:hope --from=dist-builder $APP_PATH/.venv $APP_PATH/.venv
-COPY ./src/data $APP_PATH/data
+COPY ./backend/src/data $APP_PATH/data
 USER hope
 
-COPY ./docker/entrypoint.sh /bin/
+COPY ./backend/entrypoint.sh /bin/
 ENTRYPOINT ["entrypoint.sh"]

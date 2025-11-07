@@ -90,7 +90,6 @@ celerybeat-schedule
 *.sage.py
 
 # Environments
-development_tools/.env
 .env
 .envrc
 .venv
@@ -139,3 +138,9 @@ data/
 
 
 .claude
+
+# Frontend
+frontend/dist/
+frontend/build/
+frontend/node_modules/
+frontend/.vite/
